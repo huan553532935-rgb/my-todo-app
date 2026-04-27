@@ -89,6 +89,38 @@ describe("useTodos", () => {
     expect(result.current.todos.map((t) => t.text)).toEqual(["c", "a"]);
   });
 
+  it("reorder moves item by id", () => {
+    const { result } = renderHook(() => useTodos());
+    act(() => {
+      result.current.add("a");
+      result.current.add("b");
+      result.current.add("c");
+    });
+    // Initial: ["c", "b", "a"] (prepended)
+    expect(result.current.todos.map((t) => t.text)).toEqual(["c", "b", "a"]);
+
+    const b = result.current.todos.find((t) => t.text === "b")!;
+    const c = result.current.todos.find((t) => t.text === "c")!;
+    // Move "b" before "c"
+    act(() => result.current.reorder(b.id, c.id));
+    expect(result.current.todos.map((t) => t.text)).toEqual(["b", "c", "a"]);
+  });
+
+  it("reorder is no-op when ids are same or not found", () => {
+    const { result } = renderHook(() => useTodos());
+    act(() => {
+      result.current.add("x");
+      result.current.add("y");
+    });
+    const x = result.current.todos.find((t) => t.text === "x")!;
+    // Same id
+    act(() => result.current.reorder(x.id, x.id));
+    expect(result.current.todos.map((t) => t.text)).toEqual(["y", "x"]);
+    // Unknown id
+    act(() => result.current.reorder("nonexistent", x.id));
+    expect(result.current.todos.map((t) => t.text)).toEqual(["y", "x"]);
+  });
+
   it("clearCompleted removes only completed todos", () => {
     const { result } = renderHook(() => useTodos());
     act(() => {

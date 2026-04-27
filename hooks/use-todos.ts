@@ -25,6 +25,7 @@ export interface UseTodosResult {
   add: (text: string, priority?: Priority, dueDate?: number | null) => boolean;
   toggle: (id: string) => void;
   remove: (id: string) => void;
+  reorder: (activeId: string, overId: string) => void;
   clearCompleted: () => void;
   dismissWriteError: () => void;
 }
@@ -114,6 +115,23 @@ export function useTodos(): UseTodosResult {
     [setTodos],
   );
 
+  const reorder = useCallback(
+    (activeId: string, overId: string) => {
+      if (!hydratedRef.current) return;
+      if (activeId === overId) return;
+      setTodos((prev) => {
+        const fromIndex = prev.findIndex((t) => t.id === activeId);
+        const toIndex = prev.findIndex((t) => t.id === overId);
+        if (fromIndex === -1 || toIndex === -1) return prev;
+        const next = [...prev];
+        const [moved] = next.splice(fromIndex, 1);
+        next.splice(toIndex, 0, moved);
+        return next;
+      });
+    },
+    [setTodos],
+  );
+
   const clearCompleted = useCallback(() => {
     if (!hydratedRef.current) return;
     setTodos((prev) => prev.filter((t) => !t.completed));
@@ -131,6 +149,7 @@ export function useTodos(): UseTodosResult {
     add,
     toggle,
     remove,
+    reorder,
     clearCompleted,
     dismissWriteError,
   };
