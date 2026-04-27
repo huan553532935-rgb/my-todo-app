@@ -19,11 +19,16 @@ describe("useTodos", () => {
     expect(result.current.todos).toHaveLength(1);
     expect(result.current.todos[0].text).toBe("buy milk");
     expect(result.current.todos[0].completed).toBe(false);
+    // R9: defaults
+    expect(result.current.todos[0].priority).toBe("medium");
+    expect(result.current.todos[0].dueDate).toBeNull();
 
     act(() => {
-      result.current.add("walk dog");
+      result.current.add("walk dog", "high", 1_800_000_000_000);
     });
     expect(result.current.todos[0].text).toBe("walk dog");
+    expect(result.current.todos[0].priority).toBe("high");
+    expect(result.current.todos[0].dueDate).toBe(1_800_000_000_000);
     expect(result.current.todos[1].text).toBe("buy milk");
   });
 
@@ -45,6 +50,16 @@ describe("useTodos", () => {
     });
     expect(ok).toBe(false);
     expect(result.current.todos).toHaveLength(0);
+  });
+
+  // R9: NaN / Infinity dueDate silently defaults to null
+  it("R9: add defaults NaN/Infinity dueDate to null", () => {
+    const { result } = renderHook(() => useTodos());
+    act(() => result.current.add("task", "high", NaN));
+    expect(result.current.todos[0].dueDate).toBeNull();
+
+    act(() => result.current.add("task2", "low", Infinity));
+    expect(result.current.todos[0].dueDate).toBeNull();
   });
 
   it("toggle flips completed state", () => {
@@ -114,6 +129,8 @@ describe("useTodos", () => {
           text: "from disk",
           completed: false,
           createdAt: 1000,
+          priority: "low",
+          dueDate: null,
         },
       ]),
     );
@@ -121,8 +138,26 @@ describe("useTodos", () => {
     expect(result.current.todos).toHaveLength(1);
     expect(result.current.todos[0].text).toBe("from disk");
 
+    // Missing priority/dueDate — validate rejects
     window.localStorage.setItem(TODOS_STORAGE_KEY, JSON.stringify([{ id: 1 }]));
     const corrupted = renderHook(() => useTodos());
     expect(corrupted.result.current.todos).toEqual([]);
+
+    // Invalid priority
+    window.localStorage.setItem(
+      TODOS_STORAGE_KEY,
+      JSON.stringify([
+        {
+          id: "x",
+          text: "bad",
+          completed: false,
+          createdAt: 1000,
+          priority: "urgent",
+          dueDate: null,
+        },
+      ]),
+    );
+    const badPriority = renderHook(() => useTodos());
+    expect(badPriority.result.current.todos).toEqual([]);
   });
 });

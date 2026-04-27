@@ -1,6 +1,8 @@
-import type { Todo } from "./types";
+import type { Priority, Todo } from "./types";
 
 export const MAX_TODO_LENGTH = 200;
+
+const VALID_PRIORITIES: readonly Priority[] = ["high", "medium", "low"];
 
 export function isTodo(value: unknown): value is Todo {
   if (!value || typeof value !== "object") return false;
@@ -13,7 +15,12 @@ export function isTodo(value: unknown): value is Todo {
     typeof v.completed === "boolean" &&
     // R3: Number.isFinite rejects NaN / Infinity which pass typeof === "number"
     typeof v.createdAt === "number" &&
-    Number.isFinite(v.createdAt)
+    Number.isFinite(v.createdAt) &&
+    typeof v.priority === "string" &&
+    VALID_PRIORITIES.includes(v.priority as Priority) &&
+    // R9: dueDate is either null or a finite number (Unix timestamp in ms)
+    (v.dueDate === null ||
+      (typeof v.dueDate === "number" && Number.isFinite(v.dueDate as number)))
   );
 }
 

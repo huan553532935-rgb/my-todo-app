@@ -8,7 +8,7 @@ import {
   createId,
   isTodoArray,
 } from "@/lib/todo-validation";
-import type { Todo, TodoFilter } from "@/lib/types";
+import type { Priority, Todo, TodoFilter } from "@/lib/types";
 
 export const TODOS_STORAGE_KEY = "my-todo-app:todos";
 
@@ -22,7 +22,7 @@ export interface UseTodosResult {
   /** R8: Non-null when a localStorage write failed (e.g. quota exceeded). */
   writeError: Error | null;
   setFilter: (filter: TodoFilter) => void;
-  add: (text: string) => boolean;
+  add: (text: string, priority?: Priority, dueDate?: number | null) => boolean;
   toggle: (id: string) => void;
   remove: (id: string) => void;
   clearCompleted: () => void;
@@ -67,18 +67,24 @@ export function useTodos(): UseTodosResult {
   );
 
   const add = useCallback(
-    (text: string): boolean => {
+    (text: string, priority: Priority = "medium", dueDate: number | null = null): boolean => {
       // R2: Prevent writes before localStorage has been read; avoids a race
       // where the hydration effect later clobbers the optimistic state.
       if (!hydratedRef.current) return false;
       const trimmed = text.trim();
       // M2: Server-side length guard (browser maxLength can be bypassed)
       if (!trimmed || trimmed.length > MAX_TODO_LENGTH) return false;
+      // R9: Guard against NaN/Infinity dueDate
+      if (dueDate !== null && !Number.isFinite(dueDate)) {
+        dueDate = null;
+      }
       const next: Todo = {
         id: createId(),
         text: trimmed,
         completed: false,
         createdAt: Date.now(),
+        priority,
+        dueDate,
       };
       setTodos((prev) => [next, ...prev]);
       return true;
