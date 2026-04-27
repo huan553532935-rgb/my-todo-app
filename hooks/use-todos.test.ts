@@ -1,0 +1,128 @@
+import { act, renderHook } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { TODOS_STORAGE_KEY, useTodos } from "./use-todos";
+
+describe("useTodos", () => {
+  it("starts empty when no persisted state", () => {
+    const { result } = renderHook(() => useTodos());
+    expect(result.current.todos).toEqual([]);
+    expect(result.current.remaining).toBe(0);
+    expect(result.current.hasCompleted).toBe(false);
+  });
+
+  it("add prepends a trimmed todo and returns true", () => {
+    const { result } = renderHook(() => useTodos());
+    act(() => {
+      result.current.add("  buy milk  ");
+    });
+    expect(result.current.todos).toHaveLength(1);
+    expect(result.current.todos[0].text).toBe("buy milk");
+    expect(result.current.todos[0].completed).toBe(false);
+
+    act(() => {
+      result.current.add("walk dog");
+    });
+    expect(result.current.todos[0].text).toBe("walk dog");
+    expect(result.current.todos[1].text).toBe("buy milk");
+  });
+
+  it("add rejects empty / whitespace-only input", () => {
+    const { result } = renderHook(() => useTodos());
+    let ok: boolean | undefined;
+    act(() => {
+      ok = result.current.add("   ");
+    });
+    expect(ok).toBe(false);
+    expect(result.current.todos).toHaveLength(0);
+  });
+
+  it("add rejects strings longer than 200 chars", () => {
+    const { result } = renderHook(() => useTodos());
+    let ok: boolean | undefined;
+    act(() => {
+      ok = result.current.add("x".repeat(201));
+    });
+    expect(ok).toBe(false);
+    expect(result.current.todos).toHaveLength(0);
+  });
+
+  it("toggle flips completed state", () => {
+    const { result } = renderHook(() => useTodos());
+    act(() => {
+      result.current.add("task");
+    });
+    const id = result.current.todos[0].id;
+    act(() => result.current.toggle(id));
+    expect(result.current.todos[0].completed).toBe(true);
+    expect(result.current.remaining).toBe(0);
+    expect(result.current.hasCompleted).toBe(true);
+
+    act(() => result.current.toggle(id));
+    expect(result.current.todos[0].completed).toBe(false);
+  });
+
+  it("remove deletes by id and leaves others untouched", () => {
+    const { result } = renderHook(() => useTodos());
+    act(() => {
+      result.current.add("a");
+      result.current.add("b");
+      result.current.add("c");
+    });
+    const second = result.current.todos[1];
+    act(() => result.current.remove(second.id));
+    expect(result.current.todos.map((t) => t.text)).toEqual(["c", "a"]);
+  });
+
+  it("clearCompleted removes only completed todos", () => {
+    const { result } = renderHook(() => useTodos());
+    act(() => {
+      result.current.add("keep");
+      result.current.add("drop");
+    });
+    const drop = result.current.todos.find((t) => t.text === "drop")!;
+    act(() => result.current.toggle(drop.id));
+    act(() => result.current.clearCompleted());
+    expect(result.current.todos.map((t) => t.text)).toEqual(["keep"]);
+  });
+
+  it("filter active hides completed; filter completed hides active", () => {
+    const { result } = renderHook(() => useTodos());
+    act(() => {
+      result.current.add("active-1");
+      result.current.add("done-1");
+    });
+    const done = result.current.todos.find((t) => t.text === "done-1")!;
+    act(() => result.current.toggle(done.id));
+
+    act(() => result.current.setFilter("active"));
+    expect(result.current.visible.map((t) => t.text)).toEqual(["active-1"]);
+
+    act(() => result.current.setFilter("completed"));
+    expect(result.current.visible.map((t) => t.text)).toEqual(["done-1"]);
+
+    act(() => result.current.setFilter("all"));
+    expect(result.current.visible).toHaveLength(2);
+  });
+
+  it("hydrates from localStorage on mount and ignores corrupted payloads", () => {
+    window.localStorage.setItem(
+      TODOS_STORAGE_KEY,
+      JSON.stringify([
+        {
+          id: "abc",
+          text: "from disk",
+          completed: false,
+          createdAt: 1000,
+        },
+      ]),
+    );
+    const { result } = renderHook(() => useTodos());
+    expect(result.current.todos).toHaveLength(1);
+    expect(result.current.todos[0].text).toBe("from disk");
+
+    window.localStorage.setItem(TODOS_STORAGE_KEY, JSON.stringify([{ id: 1 }]));
+    const corrupted = renderHook(() => useTodos());
+    expect(corrupted.result.current.todos).toEqual([]);
+  });
+});
